@@ -99,6 +99,40 @@ annotation:
   min_per_ecd_band: 6                 # guarantee rare low-ECD tissues are represented
   challenging_share: 0.3              # share of crops taken from harder (not best-covered) windows
   seed: 7                             # separate from split.seed; changing it picks other crops
+  round2:                             # Phase 9: more crops, SAME protocol and crop size as round 1.
+                                      # Rules fixed 2026-12-08, before any round-2 crop was annotated.
+    exclude_rounds: [round1]          # tissues already annotated are never picked again
+    seed: 29                          # separate from every other seed; changing it picks other crops
+    sets:                             # one folder per set: <annotations_dir>/seg/<set>/ (same layout as round1)
+      round2_train:                   # T: training crops
+        split: train                  # calibration images are a separate split and are never picked
+        n_crops: 500                  # planned
+        min_crops: 300                # stopping rule: stop at n_crops or when time runs out, NEVER on a
+                                      # model result; only complete blocks are used
+        block_size: 50                # crops are annotated in a fixed random order; every block of 50 has
+                                      # the same ECD band x quality mix -> any stopping point is unbiased
+        draft: stardist               # round-1 final model (stardist_finetune_flat), lit normalisation
+        all_low_ecd: true             # every remaining <2000 train tissue ...
+        max_crops_low_ecd: 3          # ... up to 3 non-overlapping crops each (kept in one fold later)
+      round2_sel:                     # S: selection round 1 vs round 2 (Phase 9.3); never trained on
+        split: val
+        n_crops: 30
+        draft: classical              # neutral draft: must not favour the model being evaluated
+        all_low_ecd: true             # all 4 low-ECD val images
+      round2_eval:                    # E: final pixel-level evaluation (Phase 9.4); never trained on
+        split: test
+        n_crops: 60
+        draft: classical
+        all_low_ecd: true             # all 3 low-ECD test images
+    challenging_share: 0.3            # as round 1, inside every ECD band
+    audit:                            # random expert check (replaces round 1's fixed 10 overlap crops)
+      seed: 31
+      share_first: 0.20               # T: first `first_batches` weekly batches
+      first_batches: 2
+      share_after_pass: 0.10          # T: later batches, if both first batches passed
+      share_sel_eval: 0.30            # S and E: always (they are references)
+      min_cell_f1: 0.95               # batch mean, annotator vs expert-revised (round 1: 0.980);
+                                      # below -> the expert checks the whole batch, next batch back to share_first
 
 # -----------------------------------------------------------------------------
 # ROI tile labelling, round 1 (Phase 1, Step 1.7). Whole images are cut into a
